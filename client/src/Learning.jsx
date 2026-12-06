@@ -497,7 +497,12 @@ export function AdminScheduleManagement() {
   const [editingSchedule, setEditingSchedule] = useState(null);
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState("");
+  const [now, setNow] = useState(Date.now());
   const scheduleFormRef = useRef(null);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const coursesQuery = useQuery({
     queryKey: ["admin", "course-options"],
     queryFn: () => apiRequest("/admin/courses?page=1&limit=100"),
@@ -523,6 +528,10 @@ export function AdminScheduleManagement() {
       if (editingSchedule?.id === id) setEditingSchedule(null);
       await queryClient.invalidateQueries({ queryKey: ["admin", "schedules"] });
     },
+  });
+  const markScheduleDone = useMutation({
+    mutationFn: (id) => apiRequest(`/admin/learning/schedules/${id}/done`, { method: "PATCH", body: {} }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "schedules"] }),
   });
 
   function submitSchedule(event) {
@@ -594,22 +603,38 @@ export function AdminScheduleManagement() {
         : schedulesQuery.isError ? <p className="form-alert" role="alert">{schedulesQuery.error.message}</p>
           : schedules.length === 0 ? <p className="empty-state">No sessions scheduled yet.</p>
             : <div className="learning-list">{schedules.map((schedule) => (
-              <article className="panel schedule-card" key={schedule.id}>
-                <div><span className="course-kicker">{schedule.courseTitle}</span><h3>{schedule.title}</h3><p>{schedule.description}</p></div>
+              <article className={`panel schedule-card ${schedule.status === "done" ? "schedule-card-done" : ""}`} key={schedule.id}>
+                <div>
+                  <span className="course-kicker">{schedule.courseTitle}</span>
+                  {schedule.status === "done" && <span className="status-tag status-done">Done</span>}
+                  <h3>{schedule.title}</h3>
+                  <p>{schedule.description}</p>
+                </div>
                 <p><strong>{localDateTime(schedule.startsAt)}</strong><span> to </span><strong>{localDateTime(schedule.endsAt)}</strong></p>
                 <div className="assignment-actions">
-                  <button className="button button-secondary" onClick={() => {
-                    setEditingSchedule(schedule);
-                    setFormError("");
-                    saveSchedule.reset();
-                    document.getElementById("schedule-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }} type="button"><Pencil size={14} /> Edit</button>
+                  {schedule.status !== "done" && (new Date(schedule.endsAt).getTime() <= now ? (
+                    <button
+                      className="button button-secondary"
+                      disabled={markScheduleDone.isPending}
+                      onClick={() => markScheduleDone.mutate(schedule.id)}
+                      type="button"
+                    ><ClipboardCheck size={14} /> Mark done</button>
+                  ) : <span className="schedule-completion-hint">Mark done after the session ends.</span>)}
+                  {schedule.status !== "done" && (
+                    <button className="button button-secondary" onClick={() => {
+                      setEditingSchedule(schedule);
+                      setFormError("");
+                      saveSchedule.reset();
+                      document.getElementById("schedule-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }} type="button"><Pencil size={14} /> Edit</button>
+                  )}
                   <button className="text-button text-button-danger" onClick={() => {
                     if (window.confirm(`Delete the schedule "${schedule.title}"?`)) removeSchedule.mutate(schedule.id);
                   }} type="button"><Trash2 size={14} /> Delete schedule</button>
                 </div>
               </article>
             ))}</div>}
+      {markScheduleDone.isError && <p className="form-alert" role="alert">{markScheduleDone.error.message}</p>}
       {removeSchedule.isError && <p className="form-alert" role="alert">{removeSchedule.error.message}</p>}
     </section>
   );
@@ -619,6 +644,7 @@ export function StudentSchedule() {
   const schedulesQuery = useQuery({
     queryKey: ["student", "schedules"],
     queryFn: () => apiRequest("/student/learning/schedules"),
+    refetchInterval: 30_000,
   });
   const schedules = schedulesQuery.data?.schedules ?? [];
   return (
@@ -631,8 +657,13 @@ export function StudentSchedule() {
         : schedulesQuery.isError ? <p className="form-alert" role="alert">{schedulesQuery.error.message}</p>
           : schedules.length === 0 ? <p className="empty-state">No sessions have been scheduled for your courses.</p>
             : <div className="learning-list">{schedules.map((schedule) => (
-              <article className="panel schedule-card" key={schedule.id}>
-                <div><span className="course-kicker">{schedule.courseTitle}</span><h3>{schedule.title}</h3><p>{schedule.description}</p></div>
+              <article className={`panel schedule-card ${schedule.status === "done" ? "schedule-card-done" : ""}`} key={schedule.id}>
+                <div>
+                  <span className="course-kicker">{schedule.courseTitle}</span>
+                  {schedule.status === "done" && <span className="status-tag status-done">Done</span>}
+                  <h3>{schedule.title}</h3>
+                  <p>{schedule.description}</p>
+                </div>
                 <p><strong>{localDateTime(schedule.startsAt)}</strong><span> to </span><strong>{localDateTime(schedule.endsAt)}</strong></p>
               </article>
             ))}</div>}

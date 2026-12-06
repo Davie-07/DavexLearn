@@ -6,6 +6,7 @@ import {
   scheduleSchema,
   submissionReviewSchema,
 } from "../src/validators/learning.js";
+import { LearningSchedule } from "../src/models/LearningSchedule.js";
 
 const courseId = "507f1f77bcf86cd799439011";
 
@@ -58,4 +59,16 @@ test("schedule requires valid ordered dates and course question text is bounded"
   }).success, false);
   assert.equal(courseMessageSchema.safeParse({ message: "How do I use layers?" }).success, true);
   assert.equal(courseMessageSchema.safeParse({ message: " " }).success, false);
+});
+
+test("schedules default to scheduled and done status is explicit", () => {
+  const schedule = new LearningSchedule({
+    courseId,
+    title: "Design review",
+    startsAt: new Date("2026-12-01T10:00:00.000Z"),
+    endsAt: new Date("2026-12-01T11:00:00.000Z"),
+    createdBy: courseId,
+  });
+  assert.equal(schedule.status, "scheduled");
+  assert.equal(schedule.completedAt, null);
 });

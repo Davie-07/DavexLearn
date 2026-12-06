@@ -1,26 +1,28 @@
 import { z } from "zod";
 
+const admissionNumberPattern = /^DVL-\d{4}-(?:\d{3}[A-Z]|\d{6,})$/;
 const password = z.string()
-  .min(12)
-  .max(128)
+  .min(4)
+  .max(72)
   .regex(/[a-z]/, "Password must include a lowercase letter.")
   .regex(/[A-Z]/, "Password must include an uppercase letter.")
   .regex(/[0-9]/, "Password must include a number.")
+  .regex(/[^A-Za-z0-9\s]/, "Password must include a special character.")
   .refine((value) => Buffer.byteLength(value, "utf8") <= 72, "Password must be 72 bytes or fewer.");
 
 export const loginSchema = z.object({
-  identifier: z.string().trim().min(3).max(254),
+  identifier: z.string().trim().min(3).max(254).transform((value) => value.toUpperCase()),
   password: z.string().min(1).max(128),
 }).strict();
 
 export const activationSchema = z.object({
-  admissionNumber: z.string().trim().toUpperCase().regex(/^DVL-\d{4}-\d{6,}$/),
+  admissionNumber: z.string().trim().toUpperCase().regex(admissionNumberPattern),
   activationCode: z.string().min(32).max(64).regex(/^[A-Za-z0-9_-]+$/),
   password,
 }).strict();
 
 export const passwordResetSchema = z.object({
-  admissionNumber: z.string().trim().toUpperCase().regex(/^DVL-\d{4}-\d{6,}$/),
+  admissionNumber: z.string().trim().toUpperCase().regex(admissionNumberPattern),
   resetCode: z.string().min(32).max(64).regex(/^[A-Za-z0-9_-]+$/),
   password,
 }).strict();

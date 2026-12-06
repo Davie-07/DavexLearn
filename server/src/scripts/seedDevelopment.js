@@ -2,7 +2,6 @@ import "../config/loadEnv.js";
 import mongoose from "mongoose";
 import readline from "node:readline/promises";
 import { User } from "../models/User.js";
-import { AdmissionCounter } from "../models/AdmissionCounter.js";
 import { getMongoConnectionOptions } from "../config/mongoOptions.js";
 import { createActivationCode, allocateAdmissionNumber } from "../services/admissions.js";
 import { assertDevelopmentSeedTarget } from "../utils/seedSafety.js";
@@ -36,7 +35,7 @@ async function seedDevelopment() {
     databaseName: mongoose.connection.db.databaseName,
     confirmation,
   });
-  await Promise.all([AdmissionCounter.init(), User.init()]);
+  await User.init();
 
   if (!await User.exists({ role: "admin" })) {
     throw new Error("No administrator exists. Run npm run provision-admin -w server first.");

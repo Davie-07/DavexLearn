@@ -1,7 +1,6 @@
 import "./config/loadEnv.js";
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
-import { AdmissionCounter } from "./models/AdmissionCounter.js";
 import { Assignment } from "./models/Assignment.js";
 import { AssignmentSubmission } from "./models/AssignmentSubmission.js";
 import { AuthSession } from "./models/AuthSession.js";
@@ -38,7 +37,6 @@ async function start() {
   if (process.env.MONGODB_URI) {
     await mongoose.connect(process.env.MONGODB_URI, getMongoConnectionOptions());
     await Promise.all([
-      AdmissionCounter.init(),
       Assignment.init(),
       AssignmentSubmission.init(),
       AuthSession.init(),

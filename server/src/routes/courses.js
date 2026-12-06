@@ -3,8 +3,11 @@ import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import express from "express";
 import mongoose from "mongoose";
+import { Assignment } from "../models/Assignment.js";
 import { Course } from "../models/Course.js";
 import { CourseEnrollment } from "../models/CourseEnrollment.js";
+import { CourseMessage } from "../models/CourseMessage.js";
+import { LearningSchedule } from "../models/LearningSchedule.js";
 import { User } from "../models/User.js";
 import { requireAuth, requireDatabase, requireRole, requireSameOrigin } from "../middleware/auth.js";
 import { asyncHandler, HttpError } from "../middleware/errors.js";
@@ -145,6 +148,45 @@ export function createAdminCoursesRouter({ accessTokenSecret, clientOrigin }) {
       course.set(input);
       await course.save();
       response.json({ success: true, data: { course: publicCourse(course) } });
+    }),
+  );
+
+  router.delete(
+    "/:courseId",
+    requireSameOrigin(clientOrigin),
+    requireAuth(accessTokenSecret),
+    requireRole("admin"),
+    asyncHandler(async (request, response) => {
+      if (!mongoose.isValidObjectId(request.params.courseId)) {
+        throw new HttpError(400, "INVALID_IDENTIFIER", "A request identifier is invalid.");
+      }
+      const course = await Course.findById(request.params.courseId)
+        .select("+modules.materials.storageKey");
+      if (!course) {
+        throw new HttpError(404, "COURSE_NOT_FOUND", "Course was not found.");
+      }
+      const [hasEnrollments, hasAssignments, hasSchedules, hasQuestions] = await Promise.all([
+        CourseEnrollment.exists({ courseId: course._id }),
+        Assignment.exists({ courseId: course._id }),
+        LearningSchedule.exists({ courseId: course._id }),
+        CourseMessage.exists({ courseId: course._id }),
+      ]);
+      if (hasEnrollments || hasAssignments || hasSchedules || hasQuestions) {
+        throw new HttpError(
+          409,
+          "COURSE_HAS_LEARNING_RECORDS",
+          "This course has enrollments or learning records. Remove those first to protect student history.",
+        );
+      }
+
+      const materialKeys = course.modules.flatMap((module) =>
+        module.materials.map((material) => material.storageKey).filter(Boolean),
+      );
+      for (const storageKey of materialKeys) {
+        await removePrivatePdf(storageKey);
+      }
+      await course.deleteOne();
+      response.json({ success: true, data: { deleted: true } });
     }),
   );
 

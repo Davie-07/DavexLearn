@@ -26,6 +26,16 @@ const learningScheduleSchema = new mongoose.Schema({
     type: Date,
     required: true,
   },
+  status: {
+    type: String,
+    enum: ["scheduled", "done"],
+    default: "scheduled",
+    required: true,
+  },
+  completedAt: {
+    type: Date,
+    default: null,
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",

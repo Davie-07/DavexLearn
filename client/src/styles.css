@@ -916,6 +916,12 @@ td:first-child small {
   color: #245727;
 }
 
+.status-done {
+  margin-left: 8px;
+  background: #e6e9e7;
+  color: #64716b;
+}
+
 .status-submitted {
   background: #fff5e8;
   color: #986724;
@@ -1056,6 +1062,37 @@ td:first-child small {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.course-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.course-header-actions .button {
+  width: auto;
+}
+
+.course-edit-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.course-edit-form .field input,
+.course-edit-form .field textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #dce4df;
+  border-radius: 7px;
+  background: #fff;
+  color: #20342f;
+  font: inherit;
+  font-size: 12px;
 }
 
 .course-card-heading h3 {
@@ -1594,6 +1631,16 @@ td:first-child small {
   display: grid;
   gap: 10px;
   padding: 17px;
+}
+
+.schedule-card-done {
+  filter: grayscale(1);
+  opacity: 0.62;
+}
+
+.schedule-completion-hint {
+  color: #73817a;
+  font-size: 11px;
 }
 
 .schedule-card > div > p {

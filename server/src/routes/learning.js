@@ -78,6 +78,8 @@ function publicSchedule(schedule, courseTitle) {
     description: schedule.description,
     startsAt: schedule.startsAt,
     endsAt: schedule.endsAt,
+    status: schedule.status ?? "scheduled",
+    completedAt: schedule.completedAt ?? null,
   };
 }
 
@@ -465,11 +467,41 @@ export function createAdminLearningRouter({ accessTokenSecret, clientOrigin }) {
       if (!schedule || !course) {
         throw new HttpError(404, "SCHEDULE_OR_COURSE_NOT_FOUND", "Schedule or course was not found.");
       }
+      if (schedule.status === "done") {
+        throw new HttpError(409, "SCHEDULE_ALREADY_DONE", "Completed schedules cannot be edited.");
+      }
       schedule.set(input);
       await schedule.save();
       response.json({
         success: true,
         data: { schedule: publicSchedule(schedule, course.title) },
+      });
+    }),
+  );
+
+  router.patch(
+    "/schedules/:scheduleId/done",
+    requireSameOrigin(clientOrigin),
+    requireAuth(accessTokenSecret),
+    requireRole("admin"),
+    asyncHandler(async (request, response) => {
+      const scheduleId = requireObjectId(request.params.scheduleId);
+      const schedule = await LearningSchedule.findById(scheduleId);
+      if (!schedule) {
+        throw new HttpError(404, "SCHEDULE_NOT_FOUND", "Schedule was not found.");
+      }
+      if (schedule.endsAt > new Date()) {
+        throw new HttpError(409, "SCHEDULE_NOT_ENDED", "A session can be marked done after its end time.");
+      }
+      if (schedule.status !== "done") {
+        schedule.status = "done";
+        schedule.completedAt = new Date();
+        await schedule.save();
+      }
+      const course = await Course.findById(schedule.courseId).select("title");
+      response.json({
+        success: true,
+        data: { schedule: publicSchedule(schedule, course?.title ?? "Course") },
       });
     }),
   );

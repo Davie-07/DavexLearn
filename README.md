@@ -17,13 +17,16 @@ The supplied transparent logo lives at `client/public/DAVEXTEXTLOGO.png` and is 
 - One-time learner activation, admin-issued activation-code reissue, password-reset codes, and password hashing.
 - Short-lived access cookies, rotating refresh credentials, and server-side session revocation.
 - Initial administrator provisioning through a hidden-password interactive terminal prompt.
-- Admin-only learner registration, generated non-reused admission numbers, a searchable/paginated roster, profile updates, account suspension/reactivation, and soft deletion.
+- Admin-only learner registration, generated unique admission numbers (`DVL-YYYY-123N`), a searchable/paginated roster, profile updates, account suspension/reactivation, and soft deletion. Existing six-or-more-digit admission numbers remain valid.
 - Course creation and publishing, ordered modules, explicit student enrollment, and student course views.
 - Admin-only PDF uploads smaller than 10 MB in private server storage; only enrolled students can view published course materials through an authenticated endpoint.
 - Image-only project assignments and private JPEG/PNG/WebP submissions, version history, pending-review states, instructor grading/feedback, and revision requests.
 - Assignment editing, student-visible submission version history, and editable course session schedules.
+- Admin course editing and guarded deletion (courses with learner records cannot be deleted); instructors can mark ended sessions done, which are visually de-emphasized for students.
 - Course-scoped student/instructor Q&A with authenticated access and four-second client polling.
 - Request validation, origin checks on cookie-authenticated mutations, rate limiting, security headers, and private/no-store API responses.
+
+New learner activation, password reset, and initial admin provisioning require a password of at least four characters containing uppercase and lowercase letters, a number, and a special character. Existing passwords remain usable for login.
 
 The feature set is still incomplete: full learning paths/lesson progress, competency records, notifications, certificates, analytics, audit logging, external code delivery, and production object storage remain future phases. Do not use the app with real learner data until these workflows, operations, and security controls are complete and reviewed.
 
@@ -66,6 +69,7 @@ All endpoints are under `/api/v1`. Authenticated mutations require the configure
 | `DELETE` | `/admin/students/:studentId` | Admin; soft-delete and revoke sessions |
 | `GET`, `POST` | `/admin/courses` | Admin; list or create courses |
 | `PATCH` | `/admin/courses/:courseId` | Admin; update and publish/unpublish a course |
+| `DELETE` | `/admin/courses/:courseId` | Admin; delete a course only when it has no enrollments or learning records |
 | `POST` | `/admin/courses/:courseId/modules` | Admin; add a module |
 | `POST` | `/admin/courses/:courseId/modules/:moduleId/materials` | Admin; upload a PDF smaller than 10 MB |
 | `PUT` | `/admin/courses/:courseId/enrollments` | Admin; assign a student |
@@ -80,6 +84,7 @@ All endpoints are under `/api/v1`. Authenticated mutations require the configure
 | `GET` | `/admin/learning/submissions/:submissionId/image` | Admin; stream a private submitted image |
 | `GET`, `POST` | `/admin/learning/schedules` | Admin; list or create course sessions |
 | `PATCH` | `/admin/learning/schedules/:scheduleId` | Admin; update a course session |
+| `PATCH` | `/admin/learning/schedules/:scheduleId/done` | Admin; mark an ended session done |
 | `DELETE` | `/admin/learning/schedules/:scheduleId` | Admin; delete a course session |
 | `GET`, `POST` | `/admin/learning/courses/:courseId/questions` | Admin; view questions or reply |
 | `GET` | `/student/learning/assignments` | Student; published projects for enrolled courses |

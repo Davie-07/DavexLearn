@@ -46,16 +46,17 @@ const loginSchema = z.object({
 });
 const activationSchema = z.object({
   admissionNumber: z.string().trim().toUpperCase().regex(
-    /^DVL-\d{4}-\d{6,}$/,
+    /^DVL-\d{4}-(?:\d{3}[A-Z]|\d{6,})$/,
     "Enter the admission number provided by your administrator.",
   ),
   activationCode: z.string().trim().min(32, "Enter the activation code provided by your administrator."),
   password: z.string()
-    .min(12, "Use at least 12 characters.")
+    .min(4, "Use at least 4 characters.")
     .max(72, "Password must be 72 characters or fewer.")
     .regex(/[a-z]/, "Include a lowercase letter.")
     .regex(/[A-Z]/, "Include an uppercase letter.")
     .regex(/[0-9]/, "Include a number.")
+    .regex(/[^A-Za-z0-9\s]/, "Include a special character.")
     .refine((value) => new TextEncoder().encode(value).length <= 72, "Password must be 72 bytes or fewer."),
   confirmPassword: z.string(),
 }).refine((value) => value.password === value.confirmPassword, {
@@ -65,7 +66,7 @@ const activationSchema = z.object({
 
 const passwordResetSchema = z.object({
   admissionNumber: z.string().trim().toUpperCase().regex(
-    /^DVL-\d{4}-\d{6,}$/,
+    /^DVL-\d{4}-(?:\d{3}[A-Z]|\d{6,})$/,
     "Enter the admission number provided by your administrator.",
   ),
   resetCode: z.string().trim().min(32, "Enter the reset code provided by your administrator."),
@@ -349,6 +350,7 @@ function ActivationPage({ onLogin }) {
         <label className="field">
           <span>Create password</span>
           <input autoComplete="new-password" type="password" {...register("password")} />
+          <small>At least 4 characters, with uppercase and lowercase letters, a number, and a special character.</small>
           <FieldError>{errors.password?.message}</FieldError>
         </label>
         <label className="field">
@@ -408,6 +410,7 @@ function PasswordResetPage() {
           <label className="field">
             <span>New password</span>
             <input autoComplete="new-password" type="password" {...register("password")} />
+            <small>At least 4 characters, with uppercase and lowercase letters, a number, and a special character.</small>
             <FieldError>{errors.password?.message}</FieldError>
           </label>
           <label className="field">
@@ -823,6 +826,7 @@ function AdminCourseCard({
   course,
   activeStudents,
   onUpdateCourse,
+  onDeleteCourse,
   onAddModule,
   onUploadMaterial,
   onEnrollStudent,
@@ -830,6 +834,37 @@ function AdminCourseCard({
 }) {
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [formError, setFormError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(course.title);
+  const [editDescription, setEditDescription] = useState(course.description);
+
+  async function saveCourse(event) {
+    event.preventDefault();
+    setFormError("");
+    try {
+      await onUpdateCourse(course, {
+        title: editTitle.trim(),
+        description: editDescription.trim(),
+        status: course.status,
+      });
+      setEditing(false);
+    } catch (error) {
+      setFormError(error.message);
+    }
+  }
+
+  async function changeCourseStatus() {
+    setFormError("");
+    try {
+      await onUpdateCourse(course, {
+        title: course.title,
+        description: course.description,
+        status: course.status === "published" ? "draft" : "published",
+      });
+    } catch (error) {
+      setFormError(error.message);
+    }
+  }
 
   function submitModule(event) {
     event.preventDefault();
@@ -862,17 +897,65 @@ function AdminCourseCard({
       <header className="course-card-heading">
         <div>
           <span className={`status-tag status-${course.status}`}>{course.status === "published" ? "Published" : "Draft"}</span>
-          <h3>{course.title}</h3>
-          <p>{course.description || "No course description added."}</p>
+          {!editing ? (
+            <>
+              <h3>{course.title}</h3>
+              <p>{course.description || "No course description added."}</p>
+            </>
+          ) : (
+            <form className="course-edit-form" onSubmit={saveCourse}>
+              <label className="field">
+                <span>Course name</span>
+                <input
+                  maxLength="120"
+                  minLength="2"
+                  onChange={(event) => setEditTitle(event.target.value)}
+                  required
+                  value={editTitle}
+                />
+              </label>
+              <label className="field">
+                <span>Description <small>Optional</small></span>
+                <textarea
+                  maxLength="2000"
+                  onChange={(event) => setEditDescription(event.target.value)}
+                  rows="2"
+                  value={editDescription}
+                />
+              </label>
+              {formError && <p className="form-alert" role="alert">{formError}</p>}
+              <div className="course-header-actions">
+                <button className="button button-primary" type="submit">Save changes</button>
+                <button className="button button-secondary" onClick={() => {
+                  setEditTitle(course.title);
+                  setEditDescription(course.description);
+                  setEditing(false);
+                  setFormError("");
+                }} type="button">Cancel</button>
+              </div>
+            </form>
+          )}
         </div>
-        <button
-          className="button button-secondary"
-          disabled={course.modules.length === 0 && course.status === "draft"}
-          onClick={() => onUpdateCourse(course, course.status === "published" ? "draft" : "published")}
-          type="button"
-        >
-          {course.status === "published" ? "Unpublish" : "Publish"}
-        </button>
+        {!editing && (
+          <div className="course-header-actions">
+            <button className="button button-secondary" onClick={() => setEditing(true)} type="button">
+              <Pencil size={14} /> Edit
+            </button>
+            <button
+              className="button button-secondary"
+              disabled={course.modules.length === 0 && course.status === "draft"}
+              onClick={() => { void changeCourseStatus(); }}
+              type="button"
+            >
+              {course.status === "published" ? "Unpublish" : "Publish"}
+            </button>
+            <button className="text-button text-button-danger" onClick={() => {
+              if (window.confirm(
+                `Delete "${course.title}"? Courses with enrollments, projects, schedules, or Q&A cannot be deleted to preserve learning history.`,
+              )) onDeleteCourse(course.id);
+            }} type="button"><Trash2 size={14} /> Delete</button>
+          </div>
+        )}
       </header>
 
       <div className="course-modules">
@@ -990,10 +1073,14 @@ function CourseManagement() {
     },
   });
   const updateCourse = useMutation({
-    mutationFn: ({ course, status }) => apiRequest(`/admin/courses/${course.id}`, {
+    mutationFn: ({ courseId, values }) => apiRequest(`/admin/courses/${courseId}`, {
       method: "PATCH",
-      body: { title: course.title, description: course.description, status },
+      body: values,
     }),
+    onSuccess: refreshCourses,
+  });
+  const deleteCourse = useMutation({
+    mutationFn: (courseId) => apiRequest(`/admin/courses/${courseId}`, { method: "DELETE" }),
     onSuccess: refreshCourses,
   });
   const addModule = useMutation({
@@ -1028,6 +1115,7 @@ function CourseManagement() {
   const errorsToShow = [
     createCourse.error,
     updateCourse.error,
+    deleteCourse.error,
     addModule.error,
     uploadMaterial.error,
     enrollStudent.error,
@@ -1092,9 +1180,13 @@ function CourseManagement() {
               course={course}
               key={course.id}
               onAddModule={(courseId, values) => addModule.mutate({ courseId, values })}
+              onDeleteCourse={(courseId) => deleteCourse.mutate(courseId)}
               onEnrollStudent={(courseId, studentId) => enrollStudent.mutate({ courseId, studentId })}
               onRemoveStudent={(courseId, studentId) => removeStudent.mutate({ courseId, studentId })}
-              onUpdateCourse={(currentCourse, status) => updateCourse.mutate({ course: currentCourse, status })}
+              onUpdateCourse={(currentCourse, values) => updateCourse.mutateAsync({
+                courseId: currentCourse.id,
+                values,
+              })}
               onUploadMaterial={(courseId, moduleId, title, file) => uploadMaterial.mutate({
                 courseId,
                 moduleId,

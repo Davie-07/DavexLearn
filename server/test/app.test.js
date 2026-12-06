@@ -54,13 +54,15 @@ test("learner records remain unavailable when the database is disconnected", asy
   assert.equal(body.error.code, "DATABASE_UNAVAILABLE");
 });
 
-test("project history, schedule editing, and Q&A routes stay unavailable without a database", async () => {
+test("course deletion, project history, schedules, and Q&A routes require a database", async () => {
   const requests = [
+    { path: "/api/v1/admin/courses/507f1f77bcf86cd799439011", method: "DELETE" },
     { path: "/api/v1/admin/learning/assignments", method: "GET" },
     { path: "/api/v1/admin/learning/assignments/507f1f77bcf86cd799439011", method: "PATCH" },
     { path: "/api/v1/admin/learning/submissions/507f1f77bcf86cd799439011/versions", method: "GET" },
     { path: "/api/v1/admin/learning/schedules", method: "GET" },
     { path: "/api/v1/admin/learning/schedules/507f1f77bcf86cd799439011", method: "PATCH" },
+    { path: "/api/v1/admin/learning/schedules/507f1f77bcf86cd799439011/done", method: "PATCH" },
     { path: "/api/v1/admin/learning/courses/507f1f77bcf86cd799439011/questions", method: "GET" },
     { path: "/api/v1/student/learning/assignments", method: "GET" },
     { path: "/api/v1/student/learning/assignments/507f1f77bcf86cd799439011/submissions/versions", method: "GET" },
